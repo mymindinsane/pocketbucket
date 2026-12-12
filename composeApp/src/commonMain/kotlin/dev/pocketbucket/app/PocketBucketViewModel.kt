@@ -15,8 +15,15 @@ sealed interface Route {
     data class PullRequests(val repository: Repository) : Route
     data class Details(val repository: Repository, val id: Long) : Route
     data class Diff(val repository: Repository, val id: Long, val fromCommit: String, val toCommit: String) : Route
-    data class Source(val repository: Repository, val path: String = "", val at: String? = null) : Route
-    data class Branches(val repository: Repository) : Route
+    data class Source(
+        val repository: Repository,
+        val path: String = "",
+        val at: String? = null,
+        val branchName: String? = null,
+    ) : Route
+    data class Branches(val source: Source) : Route {
+        val repository get() = source.repository
+    }
 }
 data class AppState(
     val route: Route = Route.Connection,
@@ -105,7 +112,7 @@ class PocketBucketViewModel(
             is Route.Diff -> Route.Details(route.repository, route.id)
             is Route.Source -> if (route.path.isEmpty()) Route.PullRequests(route.repository)
                 else route.copy(path = route.path.substringBeforeLast('/', ""))
-            is Route.Branches -> Route.Source(route.repository)
+            is Route.Branches -> route.source
             else -> return
         }
         open(parent)
@@ -223,6 +230,16 @@ class PocketBucketViewModel(
         val route = state.value.route as? Route.Source ?: return
         if (entry.type != "DIRECTORY" && entry.type != "FILE") return
         open(route.copy(path = entry.path, at = state.value.source?.revision ?: route.at))
+    }
+
+    fun openBranches() {
+        val source = state.value.route as? Route.Source ?: return
+        open(Route.Branches(source))
+    }
+
+    fun selectBranch(branch: RepositoryRef) {
+        val picker = state.value.route as? Route.Branches ?: return
+        open(Route.Source(picker.repository, at = branch.latestCommit, branchName = branch.displayName))
     }
 
     fun dismissMerge() { if (!state.value.actionBusy) mutableState.update { it.copy(mergeCheck = null) } }

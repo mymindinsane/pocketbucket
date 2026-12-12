@@ -2,7 +2,11 @@ package dev.pocketbucket.app
 
 import android.graphics.Bitmap
 import androidx.compose.ui.test.*
-import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.activity.ComponentActivity
+import androidx.activity.SystemBarStyle
+import androidx.activity.enableEdgeToEdge
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import dev.pocketbucket.auth.*
@@ -20,7 +24,7 @@ import org.junit.Assert.*
 /** Real Android UI + production ViewModel/REST adapter, with fictional offline HTTP fixtures. */
 @RunWith(AndroidJUnit4::class)
 class ReviewSourceFlowTest {
-    @get:Rule val ui = createComposeRule()
+    @get:Rule val ui = createAndroidComposeRule<ComponentActivity>()
 
     @Test fun browseReviewAndMergeThroughTheRenderedApp() {
         val server = FictionalBitbucket()
@@ -37,42 +41,83 @@ class ReviewSourceFlowTest {
                 Session(RestBitbucketRepository(api), api::close)
             }
         }
-        ui.setContent { App(model) }
+        val dark = mutableStateOf(false)
+        val activity = ui.activity
+        ui.runOnUiThread { activity.enableEdgeToEdge() }
+        ui.setContent { App(model, darkTheme = dark.value) }
+        awaitText("HTTPS server URL")
         ui.onNodeWithText("HTTPS server URL").performTextInput("https://code.example.org/bitbucket")
         ui.onNodeWithText("Username").performTextInput("sam.demo")
         ui.onNodeWithText("Password").performTextInput("fictional-password")
         click("Connect")
         awaitText("Orbital Tools"); click("Orbital Tools")
         awaitText("Flight Console"); click("Flight Console")
-        awaitText("#12 Add telemetry chart"); click("#12 Add telemetry chart")
+        awaitText("Add telemetry chart"); click("Add telemetry chart")
         awaitText("View diff"); capture("01-pull-request")
         click("View diff")
         awaitText("src/Telemetry.kt"); capture("02-diff")
-        click("Back")
+        click("src/Telemetry.kt")
+        ui.onNodeWithText("    require(samples.isNotEmpty())").assertDoesNotExist()
+        click("src/Telemetry.kt")
+        awaitText("    require(samples.isNotEmpty())")
+        ui.onNodeWithContentDescription("Wrap lines").assertIsOn().performClick().assertIsOff()
+        ui.onNodeWithText("    require(samples.isNotEmpty())").performTouchInput { swipeLeft() }
+        ui.onNodeWithContentDescription("Wrap lines").performClick().assertIsOn()
+        ui.runOnIdle {
+            dark.value = true
+            activity.enableEdgeToEdge(SystemBarStyle.dark(0), SystemBarStyle.dark(0))
+        }
+        capture("09-diff-dark")
+        ui.runOnIdle {
+            dark.value = false
+            activity.enableEdgeToEdge()
+        }
+        ui.onNodeWithContentDescription("Back").performClick()
         awaitText("View diff")
-        click("Approve")
-        awaitText("Pull request approved."); capture("03-approved")
-        click("Request changes")
-        awaitText("Changes requested."); capture("04-changes-requested")
-        click("Merge…")
+
+        fun review(label: String, receipt: String) {
+            click("Review")
+            awaitText("Submit review")
+            ui.onNodeWithText("Submit review").assertIsNotEnabled()
+            click(label)
+            if (server.reviewWrites.isEmpty()) {
+                capture("10-review")
+                assertTrue(server.reviewWrites.isEmpty())
+            }
+            click("Submit review")
+            awaitText(receipt)
+            ui.waitUntil(10_000) { !model.state.value.actionBusy }
+        }
+        review("Approve", "Pull request approved.")
+        capture("03-approved")
+        review("Request changes", "Changes requested.")
+        capture("04-changes-requested")
+        review("Clear review", "Review status cleared.")
+        review("Approve", "Pull request approved.")
+        click("Merge")
         awaitText("Confirm merge"); capture("05-merge-confirmation")
-        click("Confirm merge")
+        click("Cancel")
+        assertEquals(0, server.merges)
+        click("Merge"); awaitText("Confirm merge"); click("Confirm merge")
         awaitText("Pull request merged.")
-        ui.onNode(hasScrollToIndexAction()).performScrollToIndex(0)
-        awaitText("MERGED"); capture("06-merged")
-        assertEquals(listOf("APPROVED", "NEEDS_WORK"), server.reviewWrites)
+        awaitText("Merged"); capture("06-merged")
+        ui.onNodeWithText("Review").assertDoesNotExist()
+        assertEquals(listOf("APPROVED", "NEEDS_WORK", "UNAPPROVED", "APPROVED"), server.reviewWrites)
         assertEquals(1, server.merges)
-        click("Back")
+        ui.onNodeWithContentDescription("Back").performClick()
         awaitText("Source"); click("Source")
-        awaitText("src/"); capture("07-source-tree")
-        click("Branches"); awaitText("main"); click("main")
-        awaitText("src/"); click("src/")
+        awaitText("src")
+        ui.onNodeWithContentDescription("Branches").performClick()
+        awaitText("main"); click("main")
+        awaitText("src"); capture("07-source-tree"); click("src")
         awaitText("Telemetry.kt"); click("Telemetry.kt")
-        awaitText("1  package dev.orbit.telemetry"); capture("08-source-file")
-        ui.onNodeWithText("12      return samples.average()").assertExists()
+        awaitText("package dev.orbit.telemetry"); capture("08-source-file")
+        ui.onNodeWithText("    return samples.average()").assertExists()
         assertTrue(server.sourceReads >= 3)
-        ui.runOnUiThread { model.disconnect() }
+        ui.onNodeWithContentDescription("More options").performClick()
+        awaitText("Disconnect"); click("Disconnect")
         awaitText("Connect to Bitbucket Data Center")
+        ui.waitUntil(10_000) { !model.state.value.loading }
         assertNull(saved)
     }
 
@@ -114,7 +159,7 @@ private class FictionalBitbucket {
     private fun participant() = """{"user":$reviewer,"status":"$status"}"""
     private fun pr() = """{"id":12,"version":$version,"title":"Add telemetry chart",
       "description":"Display live telemetry with a moving average.\nIncludes input validation and a focused regression test.","state":"$state",
-      "author":{"user":$author},"reviewers":[${participant()}],
+      "author":{"user":$author},"reviewers":[${participant()},{"user":{"name":"mina.demo","displayName":"Mina Chen"},"status":"APPROVED"}],
       "fromRef":{"id":"refs/heads/feature/telemetry","displayId":"feature/telemetry","latestCommit":"abc123456789","repository":$repository},
       "toRef":{"id":"refs/heads/main","displayId":"main","latestCommit":"def456789abc","repository":$repository}}"""
     private fun page(values: String) = """{"values":[$values],"isLastPage":true}"""
@@ -142,24 +187,42 @@ private class FictionalBitbucket {
                 state = "MERGED"; version++; merges++; pr()
             }
             path.endsWith("/diff") -> """{"diffs":[{"source":{"components":["src","Telemetry.kt"]},"destination":{"components":["src","Telemetry.kt"]},"hunks":[
-              {"sourceLine":8,"sourceSpan":4,"destinationLine":8,"destinationSpan":5,"segments":[
-                {"type":"CONTEXT","lines":[{"source":8,"destination":8,"line":"fun average(samples: List<Double>): Double {"}]},
-                {"type":"REMOVED","lines":[{"source":9,"line":"    return samples.sum() / samples.size"}]},
-                {"type":"ADDED","lines":[{"destination":9,"line":"    require(samples.isNotEmpty())"},{"destination":10,"line":"    return samples.average()"}]},
-                {"type":"CONTEXT","lines":[{"source":10,"destination":11,"line":"}"}]}]}]}],"truncated":false}"""
+              {"sourceLine":9,"sourceSpan":5,"destinationLine":9,"destinationSpan":6,"segments":[
+                {"type":"CONTEXT","lines":[{"source":9,"destination":9,"line":"fun average("},
+                  {"source":10,"destination":10,"line":"    samples: List<Double>"},
+                  {"source":11,"destination":11,"line":"): Double {"}]},
+                {"type":"REMOVED","lines":[{"source":12,"line":"    return samples.sum() / samples.size"}]},
+                {"type":"ADDED","lines":[{"destination":12,"line":"    require(samples.isNotEmpty())"},{"destination":13,"line":"    return samples.average()"}]},
+                {"type":"CONTEXT","lines":[{"source":13,"destination":14,"line":"}"}]}]}]},
+              {"destination":{"components":["test","TelemetryTest.kt"]},"hunks":[
+                {"sourceLine":0,"sourceSpan":0,"destinationLine":1,"destinationSpan":7,"segments":[
+                  {"type":"ADDED","lines":[{"destination":1,"line":"package dev.orbit.telemetry"},
+                    {"destination":2,"line":""},{"destination":3,"line":"import kotlin.test.*"},
+                    {"destination":4,"line":""},{"destination":5,"line":"@Test fun emptySamples() {"},
+                    {"destination":6,"line":"    assertFails { average(emptyList()) }"},
+                    {"destination":7,"line":"}"}]}]}]}],"truncated":false}"""
             path.endsWith("/branches") -> page("""{"id":"refs/heads/main","displayId":"main","latestCommit":"def456789abc"},{"id":"refs/heads/feature/telemetry","displayId":"feature/telemetry","latestCommit":"abc123456789"}""")
             path.contains("/browse") -> {
                 sourceReads++
                 val revision = request.url.parameters["at"] ?: "def456789abc"
                 when {
-                    path.endsWith("/browse") -> """{"revision":"$revision","children":${page("""{"path":{"components":["src"],"name":"src"},"type":"DIRECTORY"},{"path":{"components":["README.md"],"name":"README.md"},"type":"FILE"}""")}}"""
+                    path.endsWith("/browse") -> """{"revision":"$revision","children":${page("""{"path":{"components":["docs"],"name":"docs"},"type":"DIRECTORY"},
+                        {"path":{"components":["gradle"],"name":"gradle"},"type":"DIRECTORY"},
+                        {"path":{"components":["src"],"name":"src"},"type":"DIRECTORY"},
+                        {"path":{"components":["test"],"name":"test"},"type":"DIRECTORY"},
+                        {"path":{"components":[".gitignore"],"name":".gitignore"},"type":"FILE"},
+                        {"path":{"components":["build.gradle.kts"],"name":"build.gradle.kts"},"type":"FILE"},
+                        {"path":{"components":["gradlew"],"name":"gradlew"},"type":"FILE"},
+                        {"path":{"components":["README.md"],"name":"README.md"},"type":"FILE"},
+                        {"path":{"components":["settings.gradle.kts"],"name":"settings.gradle.kts"},"type":"FILE"}""")}}"""
                     path.endsWith("/src") -> """{"revision":"$revision","children":${page("""{"path":{"components":["src","Telemetry.kt"],"name":"Telemetry.kt"},"type":"FILE"}""")}}"""
                     else -> buildJsonObject {
                         put("revision", revision); put("start", 0); put("isLastPage", true)
                         putJsonArray("lines") {
                             listOf("package dev.orbit.telemetry", "", "// Fictional spacecraft telemetry", "data class Sample(",
                                 "    val timestamp: Long,", "    val value: Double,", ")", "", "fun average(",
-                                "    samples: List<Double>", "): Double {", "    return samples.average()", "}").forEach {
+                                "    samples: List<Double>", "): Double {", "    require(samples.isNotEmpty())", "    return samples.average()", "}", "",
+                                "fun latest(samples: List<Sample>) =", "    samples.maxByOrNull { it.timestamp }").forEach {
                                 add(buildJsonObject { put("text", it) })
                             }
                         }

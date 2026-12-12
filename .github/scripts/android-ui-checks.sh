@@ -8,7 +8,7 @@ collect_screenshots() {
   trap - EXIT
   ui_missing=0
   for ui_frame in 01-pull-request 02-diff 03-approved 04-changes-requested \
-      05-merge-confirmation 06-merged 07-source-tree 08-source-file; do
+      05-merge-confirmation 06-merged 07-source-tree 08-source-file 09-diff-dark 10-review; do
     if ! adb exec-out run-as dev.pocketbucket.app cat "files/screenshots/$ui_frame.png" \
         > "build/android-screenshots/$ui_frame.png"; then
       rm -f "build/android-screenshots/$ui_frame.png"
@@ -21,7 +21,7 @@ collect_screenshots() {
     python3 - <<'PY'
 from pathlib import Path
 frames = list(Path("build/android-screenshots").glob("*.png"))
-assert len(frames) == 8
+assert len(frames) == 10
 for frame in frames:
     assert frame.read_bytes().startswith(b"\x89PNG\r\n\x1a\n"), f"Invalid screen capture: {frame}"
 PY

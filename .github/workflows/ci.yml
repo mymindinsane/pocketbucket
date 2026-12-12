@@ -115,6 +115,8 @@ jobs:
           PY
       - name: Shared native tests
         run: bash .github/scripts/ios-checks.sh test
+      - name: Launch the simulator app and capture the connection screen
+        run: bash .github/scripts/ios-checks.sh screenshot
       - uses: actions/upload-artifact@v6
         if: always()
         with:

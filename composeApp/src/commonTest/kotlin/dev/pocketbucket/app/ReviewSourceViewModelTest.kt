@@ -47,10 +47,17 @@ class ReviewSourceViewModelTest {
             assertEquals("source-sha", fromCommit); assertEquals("target-sha", toCommit)
             return PullRequestDiff(emptyList(), false)
         }
+        override suspend fun branches(projectKey: String, repositorySlug: String, start: Int) =
+            Page(listOf(RepositoryRef("refs/heads/feature/chart", "feature/chart", "chart-sha")), null)
         override suspend fun source(projectKey: String, repositorySlug: String, path: String, at: String?, start: Int): SourcePage {
             sourceCalls += at to start
-            return SourcePage.File(at ?: "snapshot-sha", listOf(SourceLine(start + 1, "line $start")), false,
-                if (start == 0) 73 else null)
+            val revision = at ?: "snapshot-sha"
+            return when (path) {
+                "" -> SourcePage.Directory(revision, listOf(SourceEntry("src", "src", "DIRECTORY")), null)
+                "src" -> SourcePage.Directory(revision, listOf(SourceEntry("src/app.kt", "app.kt", "FILE")), null)
+                else -> SourcePage.File(revision, listOf(SourceLine(start + 1, "line $start")), false,
+                    if (start == 0) 73 else null)
+            }
         }
     }
     private fun TestScope.connected(repository: BitbucketRepository): PocketBucketViewModel {
@@ -170,6 +177,30 @@ class ReviewSourceViewModelTest {
         assertEquals(Route.Source(repo, "src"), model.state.value.route)
         model.back(); advanceUntilIdle(); assertEquals(Route.Source(repo), model.state.value.route)
         model.back(); advanceUntilIdle(); assertEquals(Route.PullRequests(repo), model.state.value.route)
+        model.disconnect(); advanceUntilIdle()
+    }
+    @Test fun branchSelectionPinsCommitAndPickerBackRestoresNestedSource() = runTest(dispatcher) {
+        val workflow = Workflow()
+        val model = connected(workflow)
+        model.open(Route.Source(repo)); advanceUntilIdle()
+        model.openBranches(); advanceUntilIdle()
+        model.selectBranch(model.state.value.branches.single()); advanceUntilIdle()
+        val root = Route.Source(repo, at = "chart-sha", branchName = "feature/chart")
+        assertEquals(root, model.state.value.route)
+        val directory = root.copy(path = "src")
+        model.openSource(assertIs<SourcePage.Directory>(model.state.value.source).entries.single()); advanceUntilIdle()
+        assertEquals(directory, model.state.value.route)
+        model.openBranches(); advanceUntilIdle()
+        assertEquals(directory, assertIs<Route.Branches>(model.state.value.route).source)
+        model.back(); advanceUntilIdle()
+        assertEquals(directory, model.state.value.route)
+        model.openSource(assertIs<SourcePage.Directory>(model.state.value.source).entries.single()); advanceUntilIdle()
+        assertEquals(root.copy(path = "src/app.kt"), model.state.value.route)
+        model.back(); advanceUntilIdle()
+        assertEquals(directory, model.state.value.route)
+        model.back(); advanceUntilIdle()
+        assertEquals(root, model.state.value.route)
+        assertEquals(listOf(null to 0) + List(6) { "chart-sha" to 0 }, workflow.sourceCalls)
         model.disconnect(); advanceUntilIdle()
     }
     @Test fun diffUsesTheDisplayedRevisionsAndBackRestoresPullRequestDetails() = runTest(dispatcher) {
