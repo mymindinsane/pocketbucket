@@ -18,7 +18,7 @@ The common suites cover HTTP method/path/body contracts, exact identity matching
 
 ```sh
 ./gradlew :core:jvmTest :composeApp:testDebugUnitTest :composeApp:lintDebug :composeApp:assembleDebug
-./gradlew :composeApp:connectedDebugAndroidTest
+./gradlew :composeApp:connectedDebugAndroidTest -Pandroid.injected.androidTest.leaveApksInstalledAfterRun=true
 mkdir -p screenshots
 adb exec-out run-as dev.pocketbucket.app cat files/screenshots/02-diff.png > screenshots/02-diff.png
 ```
