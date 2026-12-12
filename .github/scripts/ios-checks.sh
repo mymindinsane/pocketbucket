@@ -32,12 +32,23 @@ PYTHON
 
 case "${1:-}" in
   build)
+    # Simulator-only identity. An unsigned install can launch but cannot read its Keychain.
+    # Give Xcode the entitlements before linking so it embeds the simulated access group.
+    cat > build/ios-simulator.entitlements <<'PLIST'
+<?xml version="1.0" encoding="UTF-8"?>
+<plist version="1.0"><dict>
+    <key>application-identifier</key><string>FAKETEAMID.dev.pocketbucket.app</string>
+    <key>keychain-access-groups</key>
+    <array><string>FAKETEAMID.dev.pocketbucket.app</string></array>
+</dict></plist>
+PLIST
     run_logged ios-build xcodebuild \
       -project iosApp/iosApp.xcodeproj \
       -scheme iosApp -configuration Debug \
       -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' \
       -derivedDataPath build/ios -resultBundlePath build/ci/ios-build.xcresult \
-      CODE_SIGNING_ALLOWED=NO ARCHS=arm64 build
+      CODE_SIGNING_ALLOWED=YES CODE_SIGN_IDENTITY=- ARCHS=arm64 \
+      CODE_SIGN_ENTITLEMENTS="$PWD/build/ios-simulator.entitlements" build
     ;;
   test)
     : "${IOS_SIMULATOR_ID:?Select and boot the CI simulator first}"
