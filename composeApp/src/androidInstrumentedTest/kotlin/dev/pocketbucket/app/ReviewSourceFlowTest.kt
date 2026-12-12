@@ -89,6 +89,9 @@ class ReviewSourceFlowTest {
     private fun capture(name: String) {
         ui.waitForIdle()
         val instrumentation = InstrumentationRegistry.getInstrumentation()
+        check(instrumentation.uiAutomation.rootInActiveWindow?.packageName == instrumentation.targetContext.packageName) {
+            "An Android system window is covering the app; do not record it as a product screenshot."
+        }
         val bitmap = requireNotNull(instrumentation.uiAutomation.takeScreenshot())
         val directory = File(instrumentation.targetContext.filesDir, "screenshots").apply { mkdirs() }
         File(directory, "$name.png").outputStream().use { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }
