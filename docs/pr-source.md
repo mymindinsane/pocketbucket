@@ -14,12 +14,13 @@ Review changes require a personal authenticated account with repository read per
 
 The common suites cover HTTP method/path/body contracts, exact identity matching, review SHA guards, merge version/default strategy, HTTP conflicts, merge vetoes, diff mapping/truncation, path encoding, binary files, opaque cursors, repeated taps, uncertain writes, source revision pinning and navigation. All test identities and repository contents are fictional.
 
-`ReviewSourceFlowTest` runs the real shared Compose UI, production ViewModel and REST adapter inside Android. Only the HTTP engine and credential store are replaced with offline fixtures. It enters credentials, navigates projects/repositories/PRs, opens a diff, approves, requests changes, confirms a merge, selects a branch and reads a source file. Screenshots come directly from Android's `UiAutomation.takeScreenshot()`; no image generation or compositing is used. They are saved to the target app's external files `screenshots/` directory.
+`ReviewSourceFlowTest` runs the real shared Compose UI, production ViewModel and REST adapter inside Android. Only the HTTP engine and credential store are replaced with offline fixtures. It enters credentials, navigates projects/repositories/PRs, opens a diff, approves, requests changes, confirms a merge, selects a branch and reads a source file. Screenshots come directly from Android's `UiAutomation.takeScreenshot()`; no image generation or compositing is used. They are saved to the target app's private files `screenshots/` directory.
 
 ```sh
 ./gradlew :core:jvmTest :composeApp:testDebugUnitTest :composeApp:lintDebug :composeApp:assembleDebug
 ./gradlew :composeApp:connectedDebugAndroidTest
-adb pull /sdcard/Android/data/dev.pocketbucket.app/files/screenshots ./screenshots
+mkdir -p screenshots
+adb exec-out run-as dev.pocketbucket.app cat files/screenshots/02-diff.png > screenshots/02-diff.png
 ```
 
 This verifies the application flow against fixtures. It does not establish compatibility with a live enterprise instance, physical-device secure storage, VPN, certificates or iOS. The new shared sources still need the current commit's macOS/Xcode build and native tests; Linux cannot produce an iOS simulator screenshot.
