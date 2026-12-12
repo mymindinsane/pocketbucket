@@ -1,3 +1,15 @@
+# Mobile review and source browser validation
+
+[All three jobs passed](https://github.com/mymindinsane/pocketbucket/actions/runs/49007163523) on `6bc8b088e8f4833be8bf64d0801bcecfa3f45fa6`. A separate parallel run stopped before the first Android screenshot because the foreground app could not be verified. The [next Android run](https://github.com/mymindinsane/pocketbucket/actions/runs/49007819556/job/150739470015) passed on `84d61fca5b7114aba21a96151c692b95f4781609`. The only change between the runs was in the Android test, which now waits for the app window and checks it again after capture.
+
+- **Host tests.** All 42 core JVM tests and 27 Android presentation tests passed. The debug APK and instrumentation APK built successfully. Android lint completed with zero errors. Local warnings concern dependency versions, the version catalog and the checked return value of `SharedPreferences.Editor.commit()`. The local debug APK passed v2 signature verification.
+- **Android UI.** The complete scenario passed in 15.046 seconds on a KVM-backed Pixel 4 emulator running Android 11 (API 30, x86_64). It covered login, navigation, diff folding, wrapping, a shared horizontal swipe, both palettes, approval, requesting changes, clearing a review, cancelling and confirming a merge, branch selection, opening source and disconnecting. The UI, ViewModel and REST adapter used fictional HTTP responses and an in-memory credential store.
+- **Android captures.** The [ten original PNGs](screenshots/android/README.md) are 1080 × 2280. The test checks which app owns the active window. CI validates the exported PNG signatures. The gallery matches artifact `16631296206` byte for byte.
+- **iOS.** On macOS with Xcode 16.3, all 42 core and 27 presentation tests passed on the iOS simulator. The SwiftUI app launched on a fresh iPhone 16 simulator running iOS 18. The [connection screen](screenshots/ios/README.md) comes from artifact `16631491286`. An earlier unsigned launch showed a secure session error on a new device. The simulator build now uses ad hoc signing with an app-specific Keychain access group. The production credential store and its error handling are unchanged.
+- **Coverage limits.** All accounts and repository data are fictional. The iOS screenshot verifies first launch only. Review and merge were exercised in the Android UI with offline HTTP fixtures. Live Bitbucket 8.19.26 policy, physical-device secure storage, enterprise VPN/TLS trust, distribution signing and minimum OS versions need separate checks.
+
+---
+
 # Milestone 1 validation
 
 Executed in the Linux cloud workspace on 2026-10-27, with Temurin JDK 21.0.13, the Gradle 8.11.1 wrapper and Android SDK 35 / build-tools 35.0.0.

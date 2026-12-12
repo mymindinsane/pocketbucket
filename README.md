@@ -6,15 +6,20 @@ An open-source mobile repository browser and pull request client for **self-host
 
 A detailed [Russian beginner guide](docs/guide.ru.md) explains the implementation, Kotlin basics, architecture, security and local launch. See also the [diff review](docs/review.md) and [test matrix](docs/testing.md).
 
-## Milestone 1
+## Implemented flow
 
 - HTTPS connection with username/password (REST Basic authentication) or a personal access token (Bearer).
 - Device-local secure session storage and explicit disconnect/removal.
 - Projects → repositories → open pull requests → pull request details, including author, branches and reviewers.
 - Explicit page loading, refresh, light/dark appearance, loading/error/empty states.
-- Fully local MockEngine tests; no corporate server or credentials required.
+- Local MockEngine tests using fictional repositories and accounts.
+- Effective pull request diff with collapsible files, line counts, renames, binary files and explicit truncation notices.
+- Approve, request changes, clear review and immediate merge with server checks and confirmation.
+- Source browser with branch selection, pinned revisions, line numbers, syntax highlighting and optional wrapping.
 
-Diffs, commits, source browsing, comments, approvals, merge and decline remain future milestones. Descriptions currently render as plain text. One saved connection is supported. iOS uses an explicit Back button; interactive swipe navigation is not implemented yet.
+Commit history, discussions, inline comments and decline remain future work. Descriptions currently render as plain text. One saved connection is supported. iOS uses an explicit Back button; interactive swipe navigation is not implemented yet.
+
+See original screenshots of the [Android review and source workflow](docs/screenshots/android/README.md) and the [iOS connection screen](docs/screenshots/ios/README.md).
 
 ## Requirements and pinned toolchain
 
@@ -49,15 +54,15 @@ Open the root project in Android Studio and run `composeApp`, or install `compos
 
 A macOS machine is required; Linux cannot build, sign or run the iOS app.
 
-The foundation currently lives in `feat/milestone-1-foundation` (PR #1); the initial `main` does not contain `gradlew` yet. For a new checkout:
+The application foundation was merged into `test` (PR #1); `main` still contains only the initial description and license. For unmerged changes, check out the relevant pull request head before testing. For a new checkout:
 
 ```sh
-git clone --branch feat/milestone-1-foundation https://github.com/mymindinsane/pocketbucket.git
+git clone --branch test https://github.com/mymindinsane/pocketbucket.git
 cd pocketbucket
 ls gradlew settings.gradle.kts
 ```
 
-For an existing Git checkout, open its root directory, inspect `git status --short --branch`, then use `git fetch origin` and `git switch feat/milestone-1-foundation`. Do not use reset/clean to resolve local changes. Run all `./gradlew` commands from the directory containing `gradlew` and `settings.gradle.kts`, not from `iosApp` or your home directory.
+For an existing Git checkout, open its root directory, inspect `git status --short --branch`, then use `git fetch origin` and `git switch test`. Do not use reset/clean to resolve local changes. Run all `./gradlew` commands from the directory containing `gradlew` and `settings.gradle.kts`, not from `iosApp` or your home directory.
 
 1. Install the supported Xcode 16.3 toolchain, an iOS Simulator runtime and JDK 21. Accept the Xcode license and finish component installation. The application may be named `Xcode.app` or a custom versioned name; its name does not establish its version.
 2. Remove any stale shell override and inspect the actual selected installation:
@@ -85,7 +90,7 @@ Enter your server's HTTPS root, including its context path when present, e.g. `h
 
 Server policy must permit the selected authentication method. Browser SSO does **not** establish that REST Basic authentication is enabled. A 401 explains this distinction; 403 directs users to token scope, permissions and authentication policy. Invalid URLs, redirects to login pages, malformed responses, timeouts and connection/TLS failures have safe messages. Corporate credentials are never required for development or tests.
 
-The milestone only reads data. A normal authenticated account and read access to the relevant projects/repositories are required; a PAT needs at least repository read permission and must belong to the user. Token permissions never grant more access than the account itself. Global/project administration and write permissions are not needed. Future commenting/review/merge features will document their extra permissions separately. See [API contract](docs/bitbucket-api.md).
+Browsing and changing your own review status require an authenticated personal account and repository read access. Merge requires repository write permission, a sufficient personal token scope, and passing the server’s merge checks and branch policies. Token permissions never grant more access than the account itself. Authors cannot review their own PR. The app resolves the authenticated username to its actual user slug; an unavailable identity endpoint disables review with an explicit error. See [API contract](docs/bitbucket-api.md) and [PR/source workflow](docs/pr-source.md).
 
 ## Contributing and security
 

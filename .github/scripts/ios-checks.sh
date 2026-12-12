@@ -32,12 +32,23 @@ PYTHON
 
 case "${1:-}" in
   build)
+    # Simulator-only identity. An unsigned install can launch but cannot read its Keychain.
+    # Give Xcode the entitlements before linking so it embeds the simulated access group.
+    cat > build/ios-simulator.entitlements <<'PLIST'
+<?xml version="1.0" encoding="UTF-8"?>
+<plist version="1.0"><dict>
+    <key>application-identifier</key><string>FAKETEAMID.dev.pocketbucket.app</string>
+    <key>keychain-access-groups</key>
+    <array><string>FAKETEAMID.dev.pocketbucket.app</string></array>
+</dict></plist>
+PLIST
     run_logged ios-build xcodebuild \
       -project iosApp/iosApp.xcodeproj \
       -scheme iosApp -configuration Debug \
       -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' \
       -derivedDataPath build/ios -resultBundlePath build/ci/ios-build.xcresult \
-      CODE_SIGNING_ALLOWED=NO ARCHS=arm64 build
+      CODE_SIGNING_ALLOWED=YES CODE_SIGN_IDENTITY=- ARCHS=arm64 \
+      CODE_SIGN_ENTITLEMENTS="$PWD/build/ios-simulator.entitlements" build
     ;;
   test)
     : "${IOS_SIMULATOR_ID:?Select and boot the CI simulator first}"
@@ -58,5 +69,24 @@ for module in ("core", "composeApp"):
     print(f"{module}: {totals}")
 PY
     ;;
-  *) printf 'Usage: %s build|test\n' "$0" >&2; exit 2 ;;
+  screenshot)
+    : "${IOS_SIMULATOR_ID:?Select and boot the CI simulator first}"
+    # Use the freshly created CI device so the real app starts without an account.
+    app="$PWD/build/ios/Build/Products/Debug-iphonesimulator/PocketBucket.app"
+    bundle_id=$(plutil -extract CFBundleIdentifier raw "$app/Info.plist")
+    xcrun simctl install "$IOS_SIMULATOR_ID" "$app"
+    launch=$(xcrun simctl launch "$IOS_SIMULATOR_ID" "$bundle_id")
+    echo "$launch"
+    pid=${launch##* }
+    [[ "$pid" =~ ^[1-9][0-9]*$ ]]
+    # Allow a cold Compose launch and the initial Keychain lookup to finish.
+    sleep 8
+    kill -0 "$pid"
+    frame=build/ios/login.png
+    xcrun simctl io "$IOS_SIMULATOR_ID" screenshot --type=png "$frame"
+    kill -0 "$pid"
+    sips -g format "$frame" | grep -q 'format: png'
+    mv "$frame" build/ci/ios-login.png
+    ;;
+  *) printf 'Usage: %s build|test|screenshot\n' "$0" >&2; exit 2 ;;
 esac

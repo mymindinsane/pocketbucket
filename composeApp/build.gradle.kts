@@ -35,6 +35,12 @@ kotlin {
             implementation(kotlin("test"))
             implementation(libs.coroutines.test)
         }
+        androidInstrumentedTest.dependencies {
+            implementation("androidx.compose.ui:ui-test-junit4:1.8.2")
+            implementation("androidx.test:runner:1.6.2")
+            implementation("androidx.test.ext:junit:1.2.1")
+            implementation(libs.ktor.mock)
+        }
         androidMain.dependencies {
             implementation(libs.android.activity)
             implementation(libs.ktor.okhttp)
@@ -53,9 +59,11 @@ android {
         targetSdk = 35
         versionCode = 1
         versionName = "0.1.0"
+        testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
     }
 }
+dependencies { debugImplementation("androidx.compose.ui:ui-test-manifest:1.8.2") }
