@@ -6,6 +6,7 @@ import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
@@ -58,10 +59,19 @@ class ReviewSourceFlowTest {
         awaitText("src/Telemetry.kt"); capture("02-diff")
         click("src/Telemetry.kt")
         ui.onNodeWithText("    require(samples.isNotEmpty())").assertDoesNotExist()
+        ui.onNodeWithContentDescription("Wrap lines").assertIsOn().performClick().assertIsOff()
+        ui.onNodeWithText("    require(samples.isNotEmpty())").assertDoesNotExist()
         click("src/Telemetry.kt")
         awaitText("    require(samples.isNotEmpty())")
-        ui.onNodeWithContentDescription("Wrap lines").assertIsOn().performClick().assertIsOff()
+        val scrollRows = ui.onAllNodes(SemanticsMatcher.keyIsDefined(SemanticsProperties.HorizontalScrollAxisRange))
+        val ranges = scrollRows.fetchSemanticsNodes().map { it.config[SemanticsProperties.HorizontalScrollAxisRange] }
+        assertTrue(ranges.size >= 2)
+        assertTrue(ranges.all { it.value() == 0f })
         ui.onNodeWithText("    require(samples.isNotEmpty())").performTouchInput { swipeLeft() }
+        ui.waitForIdle()
+        val offset = ranges.first().value()
+        assertTrue(offset > 0f)
+        assertTrue(ranges.all { it.value() == offset })
         ui.onNodeWithContentDescription("Wrap lines").performClick().assertIsOn()
         ui.runOnIdle {
             dark.value = true
@@ -107,7 +117,7 @@ class ReviewSourceFlowTest {
         ui.onNodeWithContentDescription("Back").performClick()
         awaitText("Source"); click("Source")
         awaitText("src")
-        ui.onNodeWithContentDescription("Branches").performClick()
+        click("Default branch")
         awaitText("main"); click("main")
         awaitText("src"); capture("07-source-tree"); click("src")
         awaitText("Telemetry.kt"); click("Telemetry.kt")
@@ -191,7 +201,7 @@ private class FictionalBitbucket {
                 {"type":"CONTEXT","lines":[{"source":9,"destination":9,"line":"fun average("},
                   {"source":10,"destination":10,"line":"    samples: List<Double>"},
                   {"source":11,"destination":11,"line":"): Double {"}]},
-                {"type":"REMOVED","lines":[{"source":12,"line":"    return samples.sum() / samples.size"}]},
+                {"type":"REMOVED","lines":[{"source":12,"line":"    return samples.sum() / samples.size.toDouble()"}]},
                 {"type":"ADDED","lines":[{"destination":12,"line":"    require(samples.isNotEmpty())"},{"destination":13,"line":"    return samples.average()"}]},
                 {"type":"CONTEXT","lines":[{"source":13,"destination":14,"line":"}"}]}]}]},
               {"destination":{"components":["test","TelemetryTest.kt"]},"hunks":[

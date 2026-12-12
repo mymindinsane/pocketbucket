@@ -3,7 +3,6 @@ package dev.pocketbucket.app
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
@@ -117,12 +116,15 @@ private fun StatusBadge(state: String) {
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun BranchPair(pr: PullRequest) {
-    Row(Modifier.horizontalScroll(rememberScrollState()), verticalAlignment = Alignment.CenterVertically) {
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
         BranchLabel(pr.from.displayName)
-        Icon(Glyph.Arrow, "into", Modifier.padding(horizontal = 8.dp).size(17.dp), colors.onSurfaceVariant)
-        BranchLabel(pr.to.displayName)
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Icon(Glyph.Arrow, "into", Modifier.padding(end = 8.dp).size(17.dp), colors.onSurfaceVariant)
+            BranchLabel(pr.to.displayName)
+        }
     }
 }
 

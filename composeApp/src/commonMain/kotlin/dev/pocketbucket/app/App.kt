@@ -34,7 +34,7 @@ fun App(viewModel: PocketBucketViewModel, darkTheme: Boolean = isSystemInDarkThe
             Box(Modifier.fillMaxSize().padding(padding).consumeWindowInsets(padding), contentAlignment = Alignment.TopCenter) {
                 Column(Modifier.widthIn(max = 840.dp).fillMaxSize()) {
                     state.error?.let { message ->
-                        Message(message, problem = true) {
+                        Message(message) {
                             if (route != Route.Connection) {
                                 TextButton(onClick = viewModel::refresh, enabled = !state.loading && !state.actionBusy) {
                                     Text("Retry")
@@ -42,7 +42,7 @@ fun App(viewModel: PocketBucketViewModel, darkTheme: Boolean = isSystemInDarkThe
                             }
                         }
                     }
-                    state.notice?.let { message -> Message(message) }
+                    state.notice?.let { notice -> Message(notice.message, notice = notice) }
                     if (state.actionBusy) LinearProgressIndicator(Modifier.fillMaxWidth())
                     when {
                         state.restoring -> CircularProgressIndicator(Modifier.align(Alignment.CenterHorizontally).padding(32.dp))
@@ -206,12 +206,18 @@ internal fun Empty(message: String) {
 }
 
 @Composable
-internal fun Message(message: String, problem: Boolean = false, action: @Composable () -> Unit = {}) {
-    val tint = if (problem) colors.onErrorContainer else colors.green
-    Row(Modifier.fillMaxWidth().background(if (problem) colors.errorContainer else tint.copy(alpha = .09f))
+internal fun Message(message: String, notice: Notice? = null, action: @Composable () -> Unit = {}) {
+    val (icon, tint) = when (notice) {
+        Notice.Approved -> Glyph.Tick to colors.green
+        Notice.ChangesRequested -> Glyph.Change to colors.orange
+        Notice.Cleared -> Glyph.Pending to colors.onSurfaceVariant
+        Notice.Merged -> Glyph.Merge to colors.purple
+        null -> Glyph.Alert to colors.onErrorContainer
+    }
+    Row(Modifier.fillMaxWidth().background(if (notice == null) colors.errorContainer else tint.copy(alpha = .09f))
         .heightIn(min = 44.dp).padding(horizontal = 16.dp).semantics { liveRegion = LiveRegionMode.Polite },
         verticalAlignment = Alignment.CenterVertically) {
-        Icon(if (problem) Glyph.Alert else Glyph.Tick, null, Modifier.size(18.dp), tint)
+        Icon(icon, null, Modifier.size(18.dp), tint)
         Text(message, Modifier.weight(1f).padding(8.dp), style = type.bodyMedium, color = tint)
         action()
     }

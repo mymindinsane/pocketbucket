@@ -1,6 +1,6 @@
 # Testing and verification
 
-The current common suites contain **64 tests**: 42 in `core`, 22 in `composeApp`. The foundation review originally expanded them from 25 to 44. PR/source coverage adds HTTP write and browsing contracts, engine lifecycle, body-size limits, mutation outcomes, source revision pinning and navigation. Each test may exercise several response/credential variants. All fixtures are fictional. No corporate server, VPN or account is required.
+The current common suites contain **69 tests** (42 in `core` and 27 in `composeApp`). PR/source coverage adds HTTP write and browsing contracts, engine lifecycle, body-size limits, mutation outcomes, source revision pinning, branch navigation and syntax highlighting. Each test may exercise several response/credential variants. All fixtures are fictional. No corporate server, VPN or account is required.
 
 ## Executable checks
 
@@ -47,4 +47,4 @@ These remaining checks are explicit limitations, not claimed passes. See [valida
 
 ## Android UI workflow
 
-`ReviewSourceFlowTest` exercises the shared UI and production REST adapter on an emulator with fictional MockEngine responses and an in-memory credential store. It covers login → projects → repositories → PR → diff → approve → request changes → confirmed merge → branch/source tree → file → disconnect. Use `:composeApp:connectedDebugAndroidTest` with an attached emulator. It captures real screen bitmaps in the app’s private-files `screenshots/` directory. This does not exercise the platform credential store or a live server. See [PR/source workflow](pr-source.md).
+`ReviewSourceFlowTest` exercises the shared UI and production REST adapter on an emulator with fictional MockEngine responses and an in-memory credential store. It covers login → projects → repositories → PR → diff in both themes → approve → request changes → clear review → approve → cancel and confirm merge → branch/source tree → file → disconnect. Run `bash .github/scripts/android-ui-checks.sh` with an attached emulator to test and export all ten frames. It captures real screen bitmaps in the app’s private-files `screenshots/` directory. This does not exercise the platform credential store or a live server. See [PR/source workflow](pr-source.md).

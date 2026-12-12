@@ -15,6 +15,8 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalDensity
@@ -22,6 +24,7 @@ import androidx.compose.ui.semantics.*
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.LineHeightStyle
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.unit.Constraints
@@ -32,8 +35,7 @@ import kotlin.math.roundToInt
 
 // Share one horizontal offset across lazy rows. Numbers, markers and file headers stay put.
 // Only visible lines are measured, so loading a large file doesn't lay out the entire file.
-internal class CodeViewport(val wrap: Boolean) {
-    private val collapsed = mutableStateMapOf<Int, Boolean>()
+internal class CodeViewport(val wrap: Boolean, private val collapsed: MutableMap<Int, Boolean>) {
     fun folded(index: Int) = collapsed[index] == true
     fun toggle(index: Int) { collapsed[index] = !folded(index) }
     private var maximum = 0f
@@ -44,7 +46,10 @@ internal class CodeViewport(val wrap: Boolean) {
         previous - offset
     }
 
-    fun rowModifier() = if (wrap) Modifier else Modifier.scrollable(pan, Orientation.Horizontal)
+    fun rowModifier() = if (wrap) Modifier else Modifier.scrollable(pan, Orientation.Horizontal).semantics {
+        horizontalScrollAxisRange = ScrollAxisRange(value = { offset }, maxValue = { maximum })
+        scrollBy { x, _ -> pan.dispatchRawDelta(-x) != 0f }
+    }
 
     fun textModifier() = if (wrap) Modifier else Modifier.clipToBounds().layout { measurable, constraints ->
         val text = measurable.measure(constraints.copy(maxWidth = Constraints.Infinity))
@@ -54,10 +59,14 @@ internal class CodeViewport(val wrap: Boolean) {
 }
 
 @Composable
-internal fun rememberCodeViewport(wrap: Boolean) = remember(wrap, LocalDensity.current) { CodeViewport(wrap) }
+internal fun rememberCodeViewport(wrap: Boolean): CodeViewport {
+    val collapsed = remember { mutableStateMapOf<Int, Boolean>() }
+    return remember(wrap, LocalDensity.current) { CodeViewport(wrap, collapsed) }
+}
 
 private val mono = TextStyle(fontFamily = FontFamily.Monospace, fontSize = 13.sp,
-    lineHeight = 21.sp, textDirection = TextDirection.Ltr, letterSpacing = 0.sp)
+    lineHeight = 21.sp, lineHeightStyle = LineHeightStyle(LineHeightStyle.Alignment.Center, LineHeightStyle.Trim.None),
+    textDirection = TextDirection.Ltr, letterSpacing = 0.sp)
 
 @Composable
 private fun CodeLine(code: CodeViewport, path: String, text: String, digits: Int,
@@ -72,9 +81,13 @@ private fun CodeLine(code: CodeViewport, path: String, text: String, digits: Int
     }
     val side = if (diff) 12 else 24
     val gutter = with(LocalDensity.current) { (digits * 7.5f).sp.toDp() } + side.dp
-    Row(Modifier.fillMaxWidth().background(bg).then(code.rowModifier())) {
+    val gutterColor = ink.copy(alpha = if (marker == " ") .045f else .10f)
+    Row(Modifier.fillMaxWidth().background(bg).drawBehind {
+        val width = gutter.roundToPx() * if (diff) 2 else 1
+        drawRect(gutterColor, size = Size(width.toFloat(), size.height))
+    }.then(code.rowModifier())) {
         val numberStyle = mono.copy(textAlign = TextAlign.End, color = ink, fontSize = 12.sp)
-        val numberBox = Modifier.width(gutter).background(ink.copy(alpha = if (marker == " ") .045f else .10f))
+        val numberBox = Modifier.width(gutter)
             .padding(end = if (diff) 5.dp else 10.dp)
         if (diff) Text(old?.takeIf { it > 0 }?.toString().orEmpty(), numberBox, style = numberStyle)
         Text(number?.takeIf { it > 0 }?.toString().orEmpty(), numberBox, style = numberStyle)
@@ -88,20 +101,22 @@ private fun CodeLine(code: CodeViewport, path: String, text: String, digits: Int
 
 internal fun LazyListScope.sourceContent(route: Route.Source, state: AppState,
     model: PocketBucketViewModel, code: CodeViewport) {
-    val page = state.source ?: return
+    val page = state.source
     item {
         Row(Modifier.fillMaxWidth().background(colors.surfaceContainer).heightIn(min = 54.dp)
             .padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-            Row(Modifier.weight(1f).clickable(onClick = model::openBranches, role = Role.Button)
-                .semantics { contentDescription = "Branches" }.heightIn(min = 48.dp).padding(start = 4.dp),
+            Row(Modifier.weight(1f).clickable(onClick = model::openBranches, role = Role.Button,
+                onClickLabel = "Choose branch").heightIn(min = 48.dp).padding(start = 4.dp),
                 verticalAlignment = Alignment.CenterVertically) {
                 Icon(Glyph.Branch, null, Modifier.size(18.dp))
-                Text(route.branchName ?: if (route.at == null) "Default branch" else "Branches",
+                Text(route.branchName ?: "Default branch",
                     Modifier.weight(1f, fill = false).padding(horizontal = 8.dp), style = type.titleSmall)
                 Icon(Glyph.Down, null, Modifier.size(15.dp))
             }
-            Icon(Glyph.Commit, "Revision", Modifier.size(16.dp), colors.onSurfaceVariant)
-            Text(page.revision.take(8), Modifier.padding(horizontal = 6.dp), style = mono, color = colors.onSurfaceVariant)
+            if (page != null) {
+                Icon(Glyph.Commit, "Revision", Modifier.size(16.dp), colors.onSurfaceVariant)
+                Text(page.revision.take(8), Modifier.padding(horizontal = 6.dp), style = mono, color = colors.onSurfaceVariant)
+            }
         }
         DividerLine()
         if (route.path.isNotEmpty()) {
@@ -120,6 +135,7 @@ internal fun LazyListScope.sourceContent(route: Route.Source, state: AppState,
         }
     }
     when (page) {
+        null -> Unit
         is SourcePage.Directory -> {
             if (page.entries.isEmpty() && !state.loading) item { Empty("Empty directory.") }
             items(page.entries, key = { it.path }) { entry ->
@@ -148,7 +164,7 @@ internal fun LazyListScope.sourceContent(route: Route.Source, state: AppState,
 internal fun LazyListScope.diffContent(state: AppState, code: CodeViewport) {
     val diff = state.diff ?: return
     if (diff.truncated) item {
-        Message("Incomplete diff. Bitbucket truncated the response. Open Bitbucket for the remaining changes.", problem = true)
+        Message("Incomplete diff. Bitbucket truncated the response. Open Bitbucket for the remaining changes.")
     }
     if (diff.files.isEmpty()) item { Empty("No file changes.") }
     else item {
@@ -164,7 +180,7 @@ internal fun LazyListScope.diffContent(state: AppState, code: CodeViewport) {
     diff.files.forEachIndexed { index, file ->
         val path = file.destination ?: file.source.orEmpty()
         val folded = code.folded(index)
-        item {
+        item(key = "file-$index") {
             val counts = remember(file) { file.counts() }
             Column(Modifier.fillMaxWidth().background(colors.surfaceContainer)
                 .clickable(onClickLabel = if (folded) "Expand file" else "Collapse file") { code.toggle(index) }
@@ -188,15 +204,17 @@ internal fun LazyListScope.diffContent(state: AppState, code: CodeViewport) {
         if (!folded) {
             if (file.binary) item { Empty("Binary file. Text diff unavailable.") }
             else if (file.hunks.isEmpty()) item { Empty("No textual changes.") }
-            file.hunks.forEach { hunk ->
-                item {
+            file.hunks.forEachIndexed { hunkIndex, hunk ->
+                val hunkKey = "hunk-$index-$hunkIndex"
+                item(key = hunkKey) {
                     Text("@@ -${hunk.sourceLine},${hunk.sourceSpan} +${hunk.destinationLine},${hunk.destinationSpan} @@",
                         Modifier.fillMaxWidth().background(colors.primaryContainer).padding(horizontal = 14.dp, vertical = 5.dp),
                         style = mono.copy(fontSize = 12.sp), color = colors.onPrimaryContainer)
                 }
                 val digits = maxOf(hunk.sourceLine + hunk.sourceSpan, hunk.destinationLine + hunk.destinationSpan)
                     .toString().length.coerceAtLeast(2)
-                items(hunk.lines) { line ->
+                items(hunk.lines.size, key = { "$hunkKey-line-$it" }) { n ->
+                    val line = hunk.lines[n]
                     CodeLine(code, path, line.text, digits, line.source, line.destination, line.type)
                 }
             }
@@ -214,7 +232,11 @@ private fun ChangeCounts(added: Int, removed: Int, compact: Boolean = false) {
     Text("+$added", style = style, color = colors.green)
     Text("−$removed", Modifier.padding(start = 8.dp), style = style, color = colors.error)
     if (!compact && added + removed > 0) {
-        val green = (5f * added / (added + removed)).roundToInt()
+        val green = when {
+            added == 0 -> 0
+            removed == 0 -> 5
+            else -> (5f * added / (added + removed)).roundToInt().coerceIn(1, 4)
+        }
         Spacer(Modifier.width(10.dp))
         repeat(5) { i ->
             Box(Modifier.padding(start = 2.dp).size(7.dp, 12.dp)

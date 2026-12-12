@@ -25,6 +25,13 @@ sealed interface Route {
         val repository get() = source.repository
     }
 }
+enum class Notice(val message: String) {
+    Approved("Pull request approved."),
+    ChangesRequested("Changes requested."),
+    Cleared("Review status cleared."),
+    Merged("Pull request merged."),
+}
+
 data class AppState(
     val route: Route = Route.Connection,
     val loading: Boolean = false,
@@ -41,7 +48,7 @@ data class AppState(
     val actionBusy: Boolean = false,
     val mutationUncertain: Boolean = false,
     val mergeCheck: MergeCheck? = null,
-    val notice: String? = null,
+    val notice: Notice? = null,
 )
 class Session(val repository: BitbucketRepository, val close: () -> Unit)
 
@@ -119,7 +126,7 @@ class PocketBucketViewModel(
     }
     fun refresh() {
         if (state.value.loading || state.value.actionBusy) return
-        mutableState.update { it.copy(loading = true, mergeCheck = null) }
+        mutableState.update { it.copy(loading = true, mergeCheck = null, notice = null) }
         request = viewModelScope.launch { load(0, append = false) }
     }
     fun loadMore() {
@@ -239,7 +246,7 @@ class PocketBucketViewModel(
 
     fun selectBranch(branch: RepositoryRef) {
         val picker = state.value.route as? Route.Branches ?: return
-        open(Route.Source(picker.repository, at = branch.latestCommit, branchName = branch.displayName))
+        open(picker.source.copy(at = branch.latestCommit, branchName = branch.displayName))
     }
 
     fun dismissMerge() { if (!state.value.actionBusy) mutableState.update { it.copy(mergeCheck = null) } }
@@ -299,9 +306,9 @@ class PocketBucketViewModel(
                         reviewers = shown.reviewers.map { old -> if (old.user.name == user.name) reviewer else old },
                         participants = shown.participants.filterNot { old -> old.user.name == user.name } + reviewer,
                     ), notice = when (status) {
-                        ReviewStatus.APPROVED -> "Pull request approved."
-                        ReviewStatus.NEEDS_WORK -> "Changes requested."
-                        ReviewStatus.UNAPPROVED -> "Review status cleared."
+                        ReviewStatus.APPROVED -> Notice.Approved
+                        ReviewStatus.NEEDS_WORK -> Notice.ChangesRequested
+                        ReviewStatus.UNAPPROVED -> Notice.Cleared
                     }) }
                     // A read failure after a successful write must never replay the write.
                     val refreshed = repository.pullRequest(project, slug, route.id)
@@ -315,7 +322,7 @@ class PocketBucketViewModel(
                     submitted = true
                     val merged = repository.merge(project, slug, route.id, shown.version)
                     if (merged.state != "MERGED") throw ApiFailure.InvalidResponse()
-                    mutableState.update { it.copy(detail = merged, notice = "Pull request merged.") }
+                    mutableState.update { it.copy(detail = merged, notice = Notice.Merged) }
                 }
             } catch (e: CancellationException) { throw e }
             catch (e: Exception) {

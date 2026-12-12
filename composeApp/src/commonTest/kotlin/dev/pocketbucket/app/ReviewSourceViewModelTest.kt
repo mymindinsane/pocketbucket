@@ -85,7 +85,10 @@ class ReviewSourceViewModelTest {
         assertEquals("source-sha", workflow.reviewedSha)
         assertEquals("sam-slug", workflow.reviewedUser)
         assertEquals("APPROVED", model.state.value.detail!!.participants.single().status)
-        assertEquals("Pull request approved.", model.state.value.notice)
+        assertEquals(Notice.Approved, model.state.value.notice)
+        model.refresh(); advanceUntilIdle()
+        assertNull(model.state.value.notice)
+        assertEquals(1, workflow.reviewCalls)
         model.disconnect(); advanceUntilIdle()
     }
     @Test fun authorsAndClosedPullRequestsCannotSubmitReview() = runTest(dispatcher) {
@@ -113,7 +116,7 @@ class ReviewSourceViewModelTest {
         workflow.writeError = null
         model.review(ReviewStatus.NEEDS_WORK); advanceUntilIdle()
         assertEquals(2, workflow.reviewCalls)
-        assertEquals("Changes requested.", model.state.value.notice)
+        assertEquals(Notice.ChangesRequested, model.state.value.notice)
         model.disconnect(); advanceUntilIdle()
     }
     @Test fun successfulReviewWithFailedReadbackIsNotReportedAsAnUnconfirmedWrite() = runTest(dispatcher) {
@@ -129,7 +132,7 @@ class ReviewSourceViewModelTest {
         val model = connected(repository)
         model.review(ReviewStatus.APPROVED); advanceUntilIdle()
         assertEquals(1, workflow.reviewCalls)
-        assertEquals("Pull request approved.", model.state.value.notice)
+        assertEquals(Notice.Approved, model.state.value.notice)
         assertFalse(model.state.value.mutationUncertain)
         assertNotNull(model.state.value.error)
         assertEquals("APPROVED", model.state.value.detail!!.participants.single().status)
@@ -163,7 +166,7 @@ class ReviewSourceViewModelTest {
         assertEquals(1, workflow.mergeCalls)
         assertEquals(3, workflow.mergeVersion)
         assertEquals("MERGED", model.state.value.detail!!.state)
-        assertEquals("Pull request merged.", model.state.value.notice)
+        assertEquals(Notice.Merged, model.state.value.notice)
         model.disconnect(); advanceUntilIdle()
     }
     @Test fun sourcePaginationPinsOneRevisionAndBackReturnsToParentDirectory() = runTest(dispatcher) {
@@ -201,6 +204,17 @@ class ReviewSourceViewModelTest {
         model.back(); advanceUntilIdle()
         assertEquals(root, model.state.value.route)
         assertEquals(listOf(null to 0) + List(6) { "chart-sha" to 0 }, workflow.sourceCalls)
+        model.disconnect(); advanceUntilIdle()
+    }
+    @Test fun switchingBranchesWhileReadingKeepsTheFilePath() = runTest(dispatcher) {
+        val workflow = Workflow()
+        val model = connected(workflow)
+        val file = Route.Source(repo, "src/app.kt", "snapshot-sha")
+        model.open(file); advanceUntilIdle()
+        model.openBranches(); advanceUntilIdle()
+        model.selectBranch(model.state.value.branches.single()); advanceUntilIdle()
+        assertEquals(file.copy(at = "chart-sha", branchName = "feature/chart"), model.state.value.route)
+        assertEquals("chart-sha", assertIs<SourcePage.File>(model.state.value.source).revision)
         model.disconnect(); advanceUntilIdle()
     }
     @Test fun diffUsesTheDisplayedRevisionsAndBackRestoresPullRequestDetails() = runTest(dispatcher) {

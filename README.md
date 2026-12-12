@@ -12,11 +12,10 @@ A detailed [Russian beginner guide](docs/guide.ru.md) explains the implementatio
 - Device-local secure session storage and explicit disconnect/removal.
 - Projects → repositories → open pull requests → pull request details, including author, branches and reviewers.
 - Explicit page loading, refresh, light/dark appearance, loading/error/empty states.
-- Fully local MockEngine tests; no corporate server or credentials required.
-
-- Effective pull request diff with added/removed lines, renames, binary files and explicit truncation notices.
+- Local MockEngine tests using fictional repositories and accounts.
+- Effective pull request diff with collapsible files, line counts, renames, binary files and explicit truncation notices.
 - Approve, request changes, clear review and immediate merge with server checks and confirmation.
-- Repository source tree, branch selection and paginated, numbered text files at a fixed revision.
+- Source browser with branch selection, pinned revisions, line numbers, syntax highlighting and optional wrapping.
 
 Commit history, discussions, inline comments and decline remain future work. Descriptions currently render as plain text. One saved connection is supported. iOS uses an explicit Back button; interactive swipe navigation is not implemented yet.
 
