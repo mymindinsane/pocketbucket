@@ -144,10 +144,13 @@ class ReviewSourceFlowTest {
     private fun capture(name: String) {
         ui.waitForIdle()
         val instrumentation = InstrumentationRegistry.getInstrumentation()
-        check(instrumentation.uiAutomation.rootInActiveWindow?.packageName == instrumentation.targetContext.packageName) {
-            "An Android system window is covering the app; do not record it as a product screenshot."
-        }
-        val bitmap = requireNotNull(instrumentation.uiAutomation.takeScreenshot())
+        val automation = instrumentation.uiAutomation
+        val app = instrumentation.targetContext.packageName
+        // UiAutomation can connect before its first active window is available, even
+        // when Compose is idle. Never export a frame from a different foreground app.
+        ui.waitUntil(10_000) { automation.rootInActiveWindow?.packageName == app }
+        val bitmap = requireNotNull(automation.takeScreenshot())
+        check(automation.rootInActiveWindow?.packageName == app) { "App lost focus while capturing $name" }
         val directory = File(instrumentation.targetContext.filesDir, "screenshots").apply { mkdirs() }
         File(directory, "$name.png").outputStream().use { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }
         bitmap.recycle()
