@@ -1,10 +1,10 @@
 # Android emulator screenshots
 
-Original PNG frames from a running Android 11 (API 30), x86_64 Pixel 4 emulator in GitHub Actions, at 1080 × 2280. Captured by `UiAutomation.takeScreenshot()` during `ReviewSourceFlowTest`; the test checks that the app owns the active window before each capture. Images are unmodified. No generated images or compositing were used.
+These ten original 1080 × 2280 PNGs came from a Pixel 4 emulator running Android 11 (API 30, x86_64). `ReviewSourceFlowTest` used Android’s `UiAutomation.takeScreenshot()` after checking that the app owned the active window. The test switched the app to its dark palette for frame 09. Every PNG matches the exported artifact byte for byte.
 
-The shared Compose UI, production ViewModel and REST adapter run against fictional HTTP fixtures and an in-memory credential store. These frames demonstrate the app flow, not a live corporate Bitbucket connection or physical-device secure storage.
+The shared Compose UI, ViewModel and REST adapter ran against fictional HTTP fixtures with an in-memory credential store. All names and repository contents are fictional.
 
-Source: [workflow run 48989448597](https://github.com/mymindinsane/pocketbucket/actions/runs/48989448597), commit `d685dfa4b83d1c395a7d8be8a93e574a7f6fca4f`, artifact `android-ui-reports-and-screenshots` (ID `16622549997`). The Android UI test passed and the export script validated all eight PNG signatures. [SHA-256 checksums](SHA256SUMS).
+[CI run 49007819556](https://github.com/mymindinsane/pocketbucket/actions/runs/49007819556) tested commit `84d61fca5b7114aba21a96151c692b95f4781609`. Download `android-ui-reports-and-screenshots` (artifact `16631296206`) to compare the [SHA-256 checksums](SHA256SUMS). See also the [iOS launch screen](../ios/README.md).
 
 ## Pull request details
 
@@ -12,11 +12,11 @@ Source: [workflow run 48989448597](https://github.com/mymindinsane/pocketbucket/
 
 <img src="01-pull-request.png" alt="Pull request details" width="360">
 
-## Effective pull request diff
+## Files changed
 
 [Original PNG](02-diff.png)
 
-<img src="02-diff.png" alt="Effective pull request diff" width="360">
+<img src="02-diff.png" alt="Files changed" width="360">
 
 ## Approved
 
@@ -42,14 +42,26 @@ Source: [workflow run 48989448597](https://github.com/mymindinsane/pocketbucket/
 
 <img src="06-merged.png" alt="Merged pull request" width="360">
 
-## Repository source tree
+## Repository tree
 
 [Original PNG](07-source-tree.png)
 
-<img src="07-source-tree.png" alt="Repository source tree" width="360">
+<img src="07-source-tree.png" alt="Repository tree" width="360">
 
 ## Source file
 
 [Original PNG](08-source-file.png)
 
 <img src="08-source-file.png" alt="Source file" width="360">
+
+## Diff in dark mode
+
+[Original PNG](09-diff-dark.png)
+
+<img src="09-diff-dark.png" alt="Diff in dark mode" width="360">
+
+## Review before submission
+
+[Original PNG](10-review.png)
+
+<img src="10-review.png" alt="Review before submission" width="360">

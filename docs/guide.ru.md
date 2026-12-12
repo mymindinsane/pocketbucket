@@ -401,7 +401,7 @@ Job использует Ubuntu 24.04, JDK 21 и Android SDK. Он запуск�
 
 ## macOS: полноценная симуляторная сборка
 
-Job использует macOS 15 / Apple Silicon и Xcode 16.3. Xcode собирает SwiftUI-host и Kotlin framework для iOS Simulator без signing. Затем workflow создаёт и загружает симулятор iOS 18, выполняет `:core:iosSimulatorArm64Test` и `:composeApp:iosSimulatorArm64Test` и проверяет XML-отчёты: в обоих модулях действительно должны быть выполненные тесты и не должно быть failures/errors.
+Job использует macOS 15 / Apple Silicon и Xcode 16.3. Для запуска на симуляторе Xcode использует локальную подпись ad hoc и отдельную группу доступа к Keychain. Сертификат разработчика для этой проверки не требуется. Затем workflow создаёт и загружает симулятор iOS 18, выполняет `:core:iosSimulatorArm64Test` и `:composeApp:iosSimulatorArm64Test` и проверяет XML-отчёты: в обоих модулях действительно должны быть выполненные тесты и не должно быть failures/errors.
 
 Логи, Xcode result bundle и отчёты сохраняются в артефакте `ios-check-reports`. При ошибке скрипт также выводит существенную диагностику в аннотацию Checks. Это облегчает поиск первичной ошибки, которая иначе может потеряться перед длинным stack trace.
 

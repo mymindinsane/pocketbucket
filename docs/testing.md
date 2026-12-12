@@ -14,7 +14,7 @@ On macOS with Xcode 16.3 and a suitable simulator:
 ./gradlew :core:iosSimulatorArm64Test :composeApp:iosSimulatorArm64Test
 ```
 
-Use `iosX64Test` on Intel. CI selects and boots an available iOS 18 simulator, builds the complete unsigned Swift host, and verifies that both native XML reports contain executed tests without failures/errors. See `.github/scripts/ios-checks.sh` and the current commit's Actions results. Native targets are not registered on Linux.
+Use `iosX64Test` on Intel. CI selects and boots an available iOS 18 simulator, builds the Swift host with simulator-only ad hoc signing and checks both native test reports. It then installs the app on the fresh simulator, launches it and captures the connection screen. The launch check verifies the running process and the PNG format. Inspect the image for visible errors. See `.github/scripts/ios-checks.sh` and the current commit's Actions results. Native targets are not registered on Linux.
 
 | Area | Covered behavior |
 | --- | --- |
