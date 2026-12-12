@@ -1,3 +1,17 @@
+# PR review and source browsing validation — 2026-12-12
+
+Verified executable source at `d685dfa4b83d1c395a7d8be8a93e574a7f6fca4f`: [complete successful CI run](https://github.com/mymindinsane/pocketbucket/actions/runs/48989448597). Later commits add only documentation and the original captured PNGs.
+
+- **Host checks:** 42 core JVM tests and 22 presentation Android unit tests passed, with no failures/errors/skips. Android lint and the debug APK build passed locally and in CI. The locally built APK's v2 debug signature was verified with `apksigner`.
+- **Android UI:** one complete workflow test passed on a running Android 11/API 30 x86_64 Pixel 4 emulator with KVM in CI (9.725 seconds, no failures/errors/skips). It exercised login, PR details/diff, approve, request changes, confirmed merge, branch selection, directory/file browsing and disconnect. The real shared UI, production ViewModel and REST adapter used fictional HTTP fixtures and an in-memory credential store.
+- **Original screenshots:** eight unmodified 1080 × 2280 PNGs were exported and validated, then visually inspected. The test rejects a covering system window before capture. The [gallery](screenshots/android/README.md) records artifact provenance and checksums. These are Android screen captures, not generated images.
+- **iOS:** the complete unsigned SwiftUI simulator host built successfully on macOS/Xcode 16.3. Both `iosSimulatorArm64Test` suites executed on a booted iOS simulator: core **42 passed**, presentation **22 passed**, no failures/errors/skips. The logs and XML reports are in `ios-check-reports`, artifact `16624070229` of the linked run. The bounded response-reader helper uses an explicit limit and published internal visibility to avoid a Kotlin/Native 2.1.21 synthetic default-argument accessor failure.
+- **API reference:** the official v819 OpenAPI schema was freshly retrieved and inspected for review statuses, mergeability/version, effective diffs, source browsing and user slug lookup. Fixtures are not live-server compatibility evidence.
+
+Live Bitbucket 8.19.26 integration and policy, physical-device secure storage, enterprise VPN/TLS trust, minimum-OS behavior and iOS UI screenshots were not verified in this change. All displayed accounts and repository contents are fictional.
+
+---
+
 # Milestone 1 validation
 
 Executed in the Linux cloud workspace on 2026-10-27, with Temurin JDK 21.0.13, the Gradle 8.11.1 wrapper and Android SDK 35 / build-tools 35.0.0.
