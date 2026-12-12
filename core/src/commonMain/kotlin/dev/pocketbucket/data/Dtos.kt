@@ -25,14 +25,14 @@ internal data class RepositoryDto(val id: Long, val slug: String, val name: Stri
     fun toDomain() = Repository(id, slug, name, project.toDomain())
 }
 @Serializable
-internal data class PersonDto(val name: String, val displayName: String) {
-    fun toDomain() = Person(name, displayName)
+internal data class PersonDto(val name: String, val displayName: String, val slug: String? = null) {
+    fun toDomain() = Person(name, displayName, slug ?: name)
 }
 @Serializable
 internal data class ParticipantDto(val user: PersonDto, val status: String = "UNAPPROVED")
 @Serializable
-internal data class BranchDto(val id: String, val displayId: String, val repository: RepositoryDto) {
-    fun toDomain() = Branch(id, displayId, repository.toDomain())
+internal data class BranchDto(val id: String, val displayId: String, val repository: RepositoryDto, val latestCommit: String? = null) {
+    fun toDomain() = Branch(id, displayId, repository.toDomain(), latestCommit)
 }
 @Serializable
 internal data class PullRequestDto(
@@ -45,7 +45,9 @@ internal data class PullRequestDto(
     val fromRef: BranchDto,
     val toRef: BranchDto,
     val reviewers: List<ParticipantDto> = emptyList(),
+    val participants: List<ParticipantDto> = emptyList(),
 ) {
     fun toDomain() = PullRequest(id, version, title, description, state, author.user.toDomain(),
-        fromRef.toDomain(), toRef.toDomain(), reviewers.map { Reviewer(it.user.toDomain(), it.status) })
+        fromRef.toDomain(), toRef.toDomain(), reviewers.map { Reviewer(it.user.toDomain(), it.status) },
+        participants.map { Reviewer(it.user.toDomain(), it.status) })
 }

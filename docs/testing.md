@@ -1,6 +1,6 @@
 # Testing and verification
 
-The review expanded the common suites from 25 to **44 tests**: 30 in `core`, 14 in `composeApp`. Each test may exercise several response/credential variants. All fixtures are fictional. No corporate server, VPN or account is required.
+The current common suites contain **64 tests**: 42 in `core`, 22 in `composeApp`. The foundation review originally expanded them from 25 to 44. PR/source coverage adds HTTP write and browsing contracts, engine lifecycle, body-size limits, mutation outcomes, source revision pinning and navigation. Each test may exercise several response/credential variants. All fixtures are fictional. No corporate server, VPN or account is required.
 
 ## Executable checks
 
@@ -44,3 +44,7 @@ Before production use, check on supported devices:
 - Authorized disposable Bitbucket 8.19.26 integration; server policy for Basic/PAT; device VPN and organization-approved TLS roots. Never disable TLS validation.
 
 These remaining checks are explicit limitations, not claimed passes. See [validation](validation.md), [API contract](bitbucket-api.md), [review](review.md) and the [Russian guide](guide.ru.md).
+
+## Android UI workflow
+
+`ReviewSourceFlowTest` exercises the shared UI and production REST adapter on an emulator with fictional MockEngine responses and an in-memory credential store. It covers login → projects → repositories → PR → diff → approve → request changes → confirmed merge → branch/source tree → file → disconnect. Use `:composeApp:connectedDebugAndroidTest` with an attached emulator. It captures real screen bitmaps in the app’s external-files `screenshots/` directory. This does not exercise the platform credential store or a live server. See [PR/source workflow](pr-source.md).

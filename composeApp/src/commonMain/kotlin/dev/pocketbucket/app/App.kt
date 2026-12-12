@@ -27,16 +27,19 @@ fun App(viewModel: PocketBucketViewModel) {
             is Route.Repositories -> route.project.name
             is Route.PullRequests -> route.repository.name
             is Route.Details -> "Pull request #${route.id}"
+            is Route.Diff -> "Diff · PR #${route.id}"
+            is Route.Source -> route.path.substringAfterLast('/').ifEmpty { route.repository.name }
+            is Route.Branches -> "Branches"
         }
         Scaffold(topBar = {
             TopAppBar(title = { Text(title, maxLines = 1) }, navigationIcon = {
                 if (state.route != Route.Connection && state.route != Route.Projects) {
-                    TextButton(onClick = viewModel::back) { Text("Back") }
+                    TextButton(onClick = viewModel::back, enabled = !state.actionBusy) { Text("Back") }
                 }
             }, actions = {
                 if (state.route != Route.Connection) {
-                    TextButton(onClick = viewModel::refresh, enabled = !state.loading) { Text("Refresh") }
-                    TextButton(onClick = viewModel::disconnect) { Text("Disconnect") }
+                    TextButton(onClick = viewModel::refresh, enabled = !state.loading && !state.actionBusy) { Text("Refresh") }
+                    TextButton(onClick = viewModel::disconnect, enabled = !state.actionBusy) { Text("Disconnect") }
                 }
             })
         }) { padding ->
@@ -47,11 +50,17 @@ fun App(viewModel: PocketBucketViewModel) {
                             Column(Modifier.fillMaxWidth().padding(16.dp)) {
                                 Text(message, color = MaterialTheme.colorScheme.onErrorContainer)
                                 if (state.route != Route.Connection) {
-                                    TextButton(onClick = viewModel::refresh, enabled = !state.loading) { Text("Retry") }
+                                    TextButton(onClick = viewModel::refresh, enabled = !state.loading && !state.actionBusy) { Text("Retry") }
                                 }
                             }
                         }
                     }
+                    state.notice?.let { message ->
+                        Surface(color = MaterialTheme.colorScheme.primaryContainer, shape = MaterialTheme.shapes.medium) {
+                            Text(message, Modifier.fillMaxWidth().padding(16.dp))
+                        }
+                    }
+                    if (state.actionBusy) LinearProgressIndicator(Modifier.fillMaxWidth())
                     if (state.restoring) {
                         CircularProgressIndicator(Modifier.padding(24.dp))
                     } else if (state.route == Route.Connection) {
@@ -76,6 +85,12 @@ fun App(viewModel: PocketBucketViewModel) {
                                             }
                                         }
                                         is Route.PullRequests -> {
+                                            item {
+                                                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                                    FilterChip(selected = true, onClick = {}, label = { Text("Pull requests") })
+                                                    OutlinedButton(onClick = { viewModel.open(Route.Source(route.repository)) }) { Text("Source") }
+                                                }
+                                            }
                                             if (state.pullRequests.isEmpty() && !state.loading && state.error == null) item { Text("No open pull requests.") }
                                             items(state.pullRequests, key = { it.id }) { pr ->
                                                 Entry("#${pr.id} ${pr.title}",
@@ -84,15 +99,16 @@ fun App(viewModel: PocketBucketViewModel) {
                                                 }
                                             }
                                         }
-                                        is Route.Details -> state.detail?.let { pr ->
-                                            item { Text(pr.title, style = MaterialTheme.typography.headlineSmall) }
-                                            item { Text("${pr.author.displayName} · ${pr.state}") }
-                                            item { Text("${pr.from.repository.project.key}/${pr.from.repository.name}: ${pr.from.displayName} → ${pr.to.repository.project.key}/${pr.to.repository.name}: ${pr.to.displayName}") }
-                                            item { Text(pr.description?.takeIf { it.isNotBlank() } ?: "No description.") }
-                                            item { Text("Reviewers", style = MaterialTheme.typography.titleMedium) }
-                                            if (pr.reviewers.isEmpty()) item { Text("No reviewers assigned.") }
-                                            items(pr.reviewers, key = { it.user.name }) { reviewer ->
-                                                Text("${reviewer.user.displayName} · ${reviewer.status}")
+                                        is Route.Details -> pullRequestDetails(state, viewModel)
+                                        is Route.Diff -> diffContent(state)
+                                        is Route.Source -> sourceContent(route, state, viewModel)
+                                        is Route.Branches -> {
+                                            if (state.branches.isEmpty() && !state.loading && state.error == null)
+                                                item { Text("No branches. This repository may be empty.") }
+                                            items(state.branches, key = { it.id }) { branch ->
+                                                Entry(branch.displayName, branch.latestCommit.take(12)) {
+                                                    viewModel.open(Route.Source(route.repository, at = branch.latestCommit))
+                                                }
                                             }
                                         }
                                         Route.Connection -> Unit
@@ -108,11 +124,31 @@ fun App(viewModel: PocketBucketViewModel) {
                 }
             }
         }
+        state.mergeCheck?.let { check -> state.detail?.let { pr ->
+            AlertDialog(onDismissRequest = viewModel::dismissMerge,
+                title = { Text(if (check.canMerge) "Merge pull request #${pr.id}?" else "Merge blocked") },
+                text = {
+                    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                        Text("${pr.from.displayName} → ${pr.to.displayName}")
+                        Text("Target: ${pr.to.repository.project.key}/${pr.to.repository.slug}")
+                        if (check.canMerge) Text("Merge immediately using the repository's default strategy. Server merge checks will be enforced.")
+                        if (check.conflicted) Text("Conflicts or an unresolved mergeability check must be resolved first.")
+                        check.vetoes.forEach { Text(it) }
+                    }
+                },
+                confirmButton = {
+                    if (check.canMerge) Button(onClick = viewModel::merge) { Text("Confirm merge") }
+                    else TextButton(onClick = viewModel::dismissMerge) { Text("Close") }
+                },
+                dismissButton = {
+                    if (check.canMerge) TextButton(onClick = viewModel::dismissMerge) { Text("Cancel") }
+                })
+        } }
     }
 }
 
 @Composable
-private fun Entry(title: String, subtitle: String, onClick: () -> Unit) {
+internal fun Entry(title: String, subtitle: String, onClick: () -> Unit) {
     Card(onClick = onClick, modifier = Modifier.fillMaxWidth()) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Text(title, style = MaterialTheme.typography.titleMedium)
