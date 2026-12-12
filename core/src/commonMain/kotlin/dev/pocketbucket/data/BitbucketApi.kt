@@ -62,7 +62,7 @@ class BitbucketApi(engine: HttpClientEngine, private val connection: Connection)
                 if (body != null) { contentType(ContentType.Application.Json); setBody(body.toString()) }
             }.execute { response ->
                 checkStatus(response)
-                json.decodeFromString<T>(readLimited(response))
+                json.decodeFromString<T>(readLimited(response, 4_000_000))
             }
     }
 
@@ -85,7 +85,8 @@ class BitbucketApi(engine: HttpClientEngine, private val connection: Connection)
         }
     }
 
-    private suspend fun readLimited(response: HttpResponse, limit: Long = 4_000_000): String {
+    @PublishedApi
+    internal suspend fun readLimited(response: HttpResponse, limit: Long): String {
         val bytes = response.bodyAsChannel().readRemaining(limit + 1).readByteArray()
         if (bytes.size > limit) throw ApiFailure.TooLarge()
         return bytes.decodeToString(throwOnInvalidSequence = true)
