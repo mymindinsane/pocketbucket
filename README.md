@@ -20,6 +20,8 @@ A detailed [Russian beginner guide](docs/guide.ru.md) explains the implementatio
 
 Commit history, discussions, inline comments and decline remain future work. Descriptions currently render as plain text. One saved connection is supported. iOS uses an explicit Back button; interactive swipe navigation is not implemented yet.
 
+Original, unmodified [Android emulator screenshots](docs/screenshots/android/README.md) show the tested PR/review/source flow.
+
 ## Requirements and pinned toolchain
 
 | Tool | Version |

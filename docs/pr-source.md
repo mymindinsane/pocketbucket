@@ -24,3 +24,5 @@ adb exec-out run-as dev.pocketbucket.app cat files/screenshots/02-diff.png > scr
 ```
 
 This verifies the application flow against fixtures. It does not establish compatibility with a live enterprise instance, physical-device secure storage, VPN, certificates or iOS. The new shared sources still need the current commit's macOS/Xcode build and native tests; Linux cannot produce an iOS simulator screenshot.
+
+Original verified frames and their CI provenance are available in the [Android screenshot gallery](screenshots/android/README.md).
