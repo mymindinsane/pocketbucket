@@ -35,7 +35,7 @@ class PocketBucketViewModelTest {
             value = null
         }
     }
-    private class FakeRepository : BitbucketRepository {
+    internal class FakeRepository : BitbucketRepository {
         var authenticationError: ApiFailure? = null
         var projectsError: ApiFailure? = null
         var detailsError: ApiFailure? = null
@@ -62,6 +62,13 @@ class PocketBucketViewModelTest {
             detailsError?.let { throw it }
             return pullRequestFixture
         }
+        override suspend fun diff(projectKey: String, repositorySlug: String, id: Long, fromCommit: String, toCommit: String): PullRequestDiff = error("Unused")
+        override suspend fun currentUser(): Person = error("Unused")
+        override suspend fun review(projectKey: String, repositorySlug: String, id: Long, userSlug: String, status: ReviewStatus, lastReviewedCommit: String): Reviewer = error("Unused")
+        override suspend fun mergeCheck(projectKey: String, repositorySlug: String, id: Long): MergeCheck = error("Unused")
+        override suspend fun merge(projectKey: String, repositorySlug: String, id: Long, version: Int): PullRequest = error("Unused")
+        override suspend fun branches(projectKey: String, repositorySlug: String, start: Int): Page<RepositoryRef> = error("Unused")
+        override suspend fun source(projectKey: String, repositorySlug: String, path: String, at: String?, start: Int): SourcePage = error("Unused")
     }
     @Test fun connectionValidatesBeforeSavingAndLoadsOnePage() = runTest(dispatcher) {
         val store = MemoryStore()

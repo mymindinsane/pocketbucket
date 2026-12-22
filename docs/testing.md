@@ -1,6 +1,6 @@
 # Testing and verification
 
-The review expanded the common suites from 25 to **44 tests**: 30 in `core`, 14 in `composeApp`. Each test may exercise several response/credential variants. All fixtures are fictional. No corporate server, VPN or account is required.
+The current common suites contain **69 tests** (42 in `core` and 27 in `composeApp`). PR/source coverage adds HTTP write and browsing contracts, engine lifecycle, body-size limits, mutation outcomes, source revision pinning, branch navigation and syntax highlighting. Each test may exercise several response/credential variants. All fixtures are fictional. No corporate server, VPN or account is required.
 
 ## Executable checks
 
@@ -14,7 +14,7 @@ On macOS with Xcode 16.3 and a suitable simulator:
 ./gradlew :core:iosSimulatorArm64Test :composeApp:iosSimulatorArm64Test
 ```
 
-Use `iosX64Test` on Intel. CI selects and boots an available iOS 18 simulator, builds the complete unsigned Swift host, and verifies that both native XML reports contain executed tests without failures/errors. See `.github/scripts/ios-checks.sh` and the current commit's Actions results. Native targets are not registered on Linux.
+Use `iosX64Test` on Intel. CI selects and boots an available iOS 18 simulator, builds the Swift host with simulator-only ad hoc signing and checks both native test reports. It then installs the app on the fresh simulator, launches it and captures the connection screen. The launch check verifies the running process and the PNG format. Inspect the image for visible errors. See `.github/scripts/ios-checks.sh` and the current commit's Actions results. Native targets are not registered on Linux.
 
 | Area | Covered behavior |
 | --- | --- |
@@ -44,3 +44,7 @@ Before production use, check on supported devices:
 - Authorized disposable Bitbucket 8.19.26 integration; server policy for Basic/PAT; device VPN and organization-approved TLS roots. Never disable TLS validation.
 
 These remaining checks are explicit limitations, not claimed passes. See [validation](validation.md), [API contract](bitbucket-api.md), [review](review.md) and the [Russian guide](guide.ru.md).
+
+## Android UI workflow
+
+`ReviewSourceFlowTest` exercises the shared UI and production REST adapter on an emulator with fictional MockEngine responses and an in-memory credential store. It covers login → projects → repositories → PR → diff in both themes → approve → request changes → clear review → approve → cancel and confirm merge → branch/source tree → file → disconnect. Run `bash .github/scripts/android-ui-checks.sh` with an attached emulator to test and export all ten frames. It captures real screen bitmaps in the app’s private-files `screenshots/` directory. This does not exercise the platform credential store or a live server. See [PR/source workflow](pr-source.md).
